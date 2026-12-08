@@ -104,7 +104,7 @@
       if (filter !== 'ALL') projects = projects.filter(p => p.domain === filter);
       if (!projects.length) { list.innerHTML = '<div class="muted" style="margin-top:10px;">该领域暂无 Skill</div>'; return; }
       list.innerHTML = projects.map(p => `
-        <div class="project-item ${p.project_id === currentProjectId ? 'active' : ''}" onclick="selectProject('${esc(p.project_id)}')">
+        <div class="project-item ${p.project_id === currentProjectId ? 'active' : ''}" onclick="selectProject(decodeURIComponent('${jsPath(p.project_id)}'))">
           <div><strong>${esc(p.skill_name)}</strong></div>
           <div style="margin-top:4px;"><span class="badge" style="background:#334155;">${esc(p.domain || 'unclassified')}</span><span class="muted">${esc(p.sub_domain || '')}</span></div>
           <div class="muted" style="margin-top:4px;">Token:~${esc(p.metrics.est_tokens)} | P0:${esc(p.metrics.p0_issues)} | 预警:${esc(p.metrics.security_alerts || 0)}</div>
@@ -156,8 +156,8 @@
       if (currentTab === 'overview') {
         const alertsHtml = (st && st.security_alerts && st.security_alerts.length) ? `
           <div class="card"><h3>静态安全预扫预警 (${st.security_alerts.length})</h3>
-            <table><tr><th>级别</th><th>规则</th><th>位置</th><th>说明</th></tr>
-              ${st.security_alerts.map(a => `<tr><td><span class="badge ${esc(a.severity)}">${esc(a.severity)}</span></td><td>${esc(a.rule_id)}</td><td><span class="clickable" onclick="inspectSource(decodeURIComponent('${jsPath(a.file)}'), ${Number(a.line) || 1})">${esc(a.file)}:${esc(a.line)}</span></td><td>${esc(a.description)}</td></tr>`).join('')}
+            <table><tr><th>级别</th><th>角色</th><th>规则</th><th>位置</th><th>说明</th></tr>
+              ${st.security_alerts.map(a => `<tr><td><span class="badge ${esc(a.severity)}">${esc(a.severity)}</span></td><td>${esc(a.file_role || 'unknown')}</td><td>${esc(a.rule_id)}</td><td><span class="clickable" onclick="inspectSource(decodeURIComponent('${jsPath(a.file)}'), ${Number(a.line) || 1})">${esc(a.file)}:${esc(a.line)}</span></td><td>${esc(a.description)}</td></tr>`).join('')}
             </table></div>` : '';
         view.innerHTML = `
           <div class="card">
@@ -234,11 +234,13 @@
               <strong>${esc(i.title)}</strong>
               <div class="muted" style="margin-top:6px;">位置: ${esc(i.file_path)}:${esc(i.line_start || '?')} (点击查看源码)</div>
               <div style="margin-top:6px;">证据: ${esc(i.evidence)}</div>
+              ${(i.evidence_ids || []).length ? `<div class="muted" style="margin-top:4px;">证据ID: ${i.evidence_ids.map(e => esc(e)).join(', ')}</div>` : ''}
               <div class="muted" style="margin-top:4px;">建议: ${esc(i.recommendation)}</div>
             </div>`).join('');
       } else if (currentTab === 'eval') {
         if (!ev) { view.innerHTML = '<div class="card muted">未执行示例实测（可能为 Quick 模式跳过）</div>'; return; }
-        view.innerHTML = `<div class="card"><h3>综合实测结论</h3><p style="margin-top:6px;">${esc(ev.overall_verdict)}</p></div>` +
+        const evalMode = ev.evaluation_mode === 'executed' ? '真实执行' : '模拟/设计对比（非真实运行）';
+        view.innerHTML = `<div class="card"><h3>综合实测结论（${esc(evalMode)}）</h3><p style="margin-top:6px;">${esc(ev.overall_verdict)}</p></div>` +
           ev.cases.map(c => `
             <div class="card">
               <strong>[${esc(c.case_type)}] ${esc(c.prompt)}</strong>

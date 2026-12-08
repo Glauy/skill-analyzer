@@ -5,7 +5,11 @@
   "required": [
     "schema_version",
     "overall_verdict",
-    "cases"
+    "cases",
+    "project_id",
+    "generated_at",
+    "analysis_scope",
+    "evaluation_mode"
   ],
   "properties": {
     "schema_version": {
@@ -25,7 +29,8 @@
           "prompt",
           "baseline",
           "target",
-          "delta_analysis"
+          "delta_analysis",
+          "evidence_ids"
         ],
         "properties": {
           "case_id": {
@@ -103,9 +108,32 @@
           },
           "delta_analysis": {
             "type": "string"
+          },
+          "evidence_ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
           }
         }
       }
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "analysis_scope": {
+      "type": "string"
+    },
+    "evaluation_mode": {
+      "enum": [
+        "simulated",
+        "executed"
+      ],
+      "description": "simulated=设计/模拟对比；executed=真实执行，必须有 runtime 证据"
     }
   }
 }

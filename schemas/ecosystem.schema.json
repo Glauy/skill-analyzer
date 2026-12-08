@@ -5,7 +5,11 @@
   "required": [
     "schema_version",
     "compared_projects",
-    "conflicts"
+    "conflicts",
+    "project_id",
+    "generated_at",
+    "analysis_scope",
+    "evidence_ids"
   ],
   "properties": {
     "schema_version": {
@@ -53,6 +57,21 @@
             "type": "string"
           }
         }
+      }
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "analysis_scope": {
+      "type": "string"
+    },
+    "evidence_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
       }
     }
   }

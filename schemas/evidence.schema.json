@@ -1,9 +1,12 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "required": [
     "schema_version",
-    "evidence"
+    "evidence",
+    "project_id",
+    "generated_at",
+    "analysis_scope"
   ],
   "properties": {
     "schema_version": {
@@ -51,6 +54,15 @@
           }
         }
       }
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "analysis_scope": {
+      "type": "string"
     }
   },
   "additionalProperties": true

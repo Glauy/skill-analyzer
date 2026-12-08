@@ -1,4 +1,6 @@
-# 阶段 2 手册：领域归类与白盒机制还原 (`02_mechanism.json`)
+# 阶段 3 手册：领域归类与白盒机制还原 (`02_mechanism.json`)
+
+提交前先确认 `evidence` 已落盘；顶层 `evidence_ids` 至少 1 条，用于支撑领域归类、核心目标和核心流程结论。
 
 1. **领域归类 (`domain` & `sub_domain`)**：从 8 大标准主领域择一归类，并用 `sub_domain` 标注细分场景，作为工作区分类与同领域生态比对索引。
 2. **核心目标 (`goal`) 与价值象限 (`verdict_quadrant`)**：

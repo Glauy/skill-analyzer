@@ -1,4 +1,4 @@
-# Skill Analyzer v3.0 — 产品与工程规范
+# Skill Analyzer v3.1 — 产品与工程规范
 
 ## 1. 产品定义
 
@@ -37,12 +37,13 @@ Skill Analyzer 是面向 AI Agent Skill 的逆向解析与智能分析系统。�
 2. Inventory：目录、文件、命名、引用、脚本、配置、静态风险。
 3. Understand：定位、用户、领域、方法论、架构、流程、数据和集成还原。
 4. Review：八视角独立审查，输出证据化 Findings。
-5. Research：可选外部生态和社区研究；记录来源与采集时间。
+5. Research：外部生态和社区研究；standard 可选，deep 默认要求（无法完成必须记录 skip 原因），记录来源与采集时间。
 6. Validate：L1-L4 验证，按兼容环境和风险决定执行范围。
 7. Synthesize：综合结论、差异、证据缺口、图形和报告。
 8. Improve：用户批准后修改 working-copy，Diff、回归并保留原始快照。
 
-Quick/Standard/Deep 对流水线的覆盖范围见 `ANALYSIS_METHODOLOGY.md`。
+Quick/Standard/Deep 对流水线的覆盖范围与必需产物见 [`../references/methodology.md`](../references/methodology.md) 与 `SKILL.md`。
+Shell 按深度检查报告完整性；未完成阶段必须 `skip --reason` 或使用 `report --draft`。
 
 ## 5. 工作区约定
 
@@ -50,8 +51,7 @@ Quick/Standard/Deep 对流水线的覆盖范围见 `ANALYSIS_METHODOLOGY.md`。
 workspace/
 ├── workspace.json
 └── projects/<project_id>/
-    ├── project.json
-    ├── state.json
+    ├── state.json          # 唯一规范状态源
     ├── source/{original,snapshot,working-copy}/
     ├── artifacts/
     ├── evidence/
@@ -68,17 +68,17 @@ workspace/
 
 - JSON：机器可读状态、实体、关系、证据、测试结果和索引。
 - Markdown：方法论、指南、最终报告、人工决策记录。
-- JSON Schema：约束结构化产物；必须声明支持的 Draft/子集，优先使用成熟校验器或明确限制。
+- JSON Schema：约束结构化产物；统一声明 Draft-07，内置校验器只实现 `type`、`required`、`properties`、`items`、`enum`、`minItems`、`minimum`、`maximum` 子集，不宣称完整实现。
 - JSONL：追加式事件日志。
 - Mermaid：从结构化模型导出的图形源文件；渲染失败不影响分析数据。
 
-所有结构化产物包含 `schema_version`、`project_id`、`generated_at`、`analysis_scope`，适用时包含 `evidence_ids`。
+所有结构化产物由 `cli.py commit` 自动补齐 `schema_version`、`project_id`、`generated_at`、`analysis_scope`；引用证据时包含 `evidence_ids`。`project_id` 以 CLI 绑定的真实项目为准，草稿不能伪造。
 
 ## 7. 证据、置信度与状态
 
-结论分类：fact / inference / hypothesis / recommendation。
+结论分类：fact / inference / hypothesis / recommendation；审查 Issue 另用 confirmed_issue / high_risk / hypothesis / suggestion 描述问题性质，两者是不同维度，不是同义词。
 验证状态：not_assessed / static_supported / runtime_verified / externally_supported / contradicted。
-严重程度：critical / high / medium / low / info。证据来源类型与结论分类分开保存。
+严重程度（报告与 Schema 使用 P0-P3）：P0=critical（可导致严重安全/数据/不可用问题）、P1=high、P2=medium、P3=low/info。`P0=0` 只表示已提交 Issue 为空，不等于无问题；报告必须同时展示审查覆盖与未验证维度。
 
 ## 8. 安全与信任边界
 
@@ -92,12 +92,15 @@ workspace/
 
 ## 9. 质量门禁
 
-- 导入：路径安全、快照哈希、文件限制。
-- 分析产物：Schema 校验、证据引用校验、版本校验。
-- 阶段流转：前置阶段、跳过原因、重复提交和状态迁移校验。
-- 报告：区分事实/推断/未验证，检查所有关键结论的证据。
-- 优化：人工批准、Diff 审阅、回归测试、原始快照完整性。
+- 导入：路径安全、快照哈希、文件数/单文件/总大小限制、拒绝 ZIP 符号链接、排除 `.git` 与依赖目录。
+- 分析产物：Schema 校验、`evidence_ids` 存在性校验、Issue/证据 ID 去重、公共字段由 CLI 注入。
+- 阶段流转：前置阶段必须 completed；跳过必须带 reason；已完成阶段不能改为 skipped。
+- 运行时：`runtime_verified` 必须绑定 `kind=runtime` 证据、运行记录和环境；`examples_eval` 区分 `simulated` / `executed`。
+- 报告：按 quick/standard/deep 必需产物清单检查；展示审查覆盖、未验证维度、证据 ID 与限制；缺失阶段默认拒绝生成，`--draft` 产出带警告草稿。
+- 优化：人工批准、Diff 审阅、回归测试、原始快照完整性；`verify` 写入 `11_verify.json`。
 
 ## 10. 交付标准
 
 一次 Standard 分析至少交付：项目身份、结构清单、定位/用户/能力、架构和流程模型、数据模型与操作矩阵、集成清单、多视角审查、证据索引、未验证事项和报告。Deep 额外交付真实运行记录、对照结果、外部生态来源及成本/稳定性观察。
+
+`quick` 的最低交付为 `evidence` + `mechanism` + `review`；`standard` 增加 `architecture`、`data_model`、`integrations`、`examples_eval`；`deep` 再增加 `runtime_eval`、`ecosystem`。无法执行的阶段必须记录 skip 原因，否则报告门禁拒绝生成。

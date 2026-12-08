@@ -1,6 +1,6 @@
 # Architecture
 
-v3 的完整产品架构与边界见 [V3_SPECIFICATION.md](V3_SPECIFICATION.md)，分析方法见 [ANALYSIS_METHODOLOGY.md](ANALYSIS_METHODOLOGY.md)。
+v3 的完整产品架构与边界见 [V3_SPECIFICATION.md](V3_SPECIFICATION.md)，分析方法见 [`../references/methodology.md`](../references/methodology.md)。
 
 ## Runtime layers
 

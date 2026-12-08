@@ -18,13 +18,23 @@ from core import (
     append_event,
     atomic_write_json,
     build_final_report,
+    check_prerequisites,
+    collect_evidence_ids,
     compute_dir_hash,
+    enrich_artifact,
     generate_unified_diff,
     ingest_source,
+    missing_required_stages,
+    next_actionable_stage,
     now_iso,
+    read_json,
+    required_stages,
+    referenced_evidence_ids,
     resolve_workspace,
     run_static_scan,
     sync_workspace_index,
+    validate_evidence_refs,
+    validate_execution_claims,
     validate_json_schema,
 )
 from viewer_server import start_viewer_server
@@ -35,24 +45,34 @@ def _load_project(ws: Path, project_id: str):
     state_file = pdir / "state.json"
     if not state_file.exists():
         sys.exit(f"错误：项目不存在 {project_id}")
-    return pdir, state_file, json.loads(state_file.read_text(encoding="utf-8"))
+    return pdir, state_file, read_json(state_file)
 
 
 def cmd_init(args):
     ws = resolve_workspace(args.workspace)
     raw_name = Path(args.source.rstrip("/")).stem
     clean_name = re.sub(r"[^a-zA-Z0-9_-]+", "-", raw_name).strip("-") or "skill"
-    project_id = f"{clean_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    base_id = f"{clean_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+    project_id = base_id
+    suffix = 2
+    while (ws / "projects" / project_id).exists():
+        project_id = f"{base_id}_{suffix}"
+        suffix += 1
     pdir = ws / "projects" / project_id
 
     meta = ingest_source(args.source, pdir / "source" / "original", pdir / "source" / "snapshot")
     static_data = run_static_scan(pdir / "source" / "snapshot")
+    static_data["project_id"] = project_id
+    static_data["analysis_scope"] = args.level
     atomic_write_json(pdir / "artifacts" / "01_static.json", static_data)
     from core import build_inventory
-    atomic_write_json(pdir / "artifacts" / "00_inventory.json", build_inventory(pdir / "source" / "snapshot"))
+    inventory_data = build_inventory(pdir / "source" / "snapshot")
+    inventory_data["project_id"] = project_id
+    inventory_data["analysis_scope"] = args.level
+    atomic_write_json(pdir / "artifacts" / "00_inventory.json", inventory_data)
 
     state = {
-        "schema_version": "2.0",
+        "schema_version": "3.0",
         "project_id": project_id,
         "skill_name": static_data["frontmatter"].get("name", clean_name),
         "analysis_level": args.level,
@@ -80,12 +100,15 @@ def cmd_init(args):
         "status": "ok",
         "project_id": project_id,
         "workspace": str(ws),
+        "required_stages": required_stages(args.level),
         "static_summary": {
             "files": static_data["file_count"],
+            "skill_root": static_data.get("skill_root", "."),
             "est_tokens": static_data["total_est_tokens"],
             "bloat_warning": static_data["bloat_warning"],
             "dead_links": len(static_data["dead_links"]),
             "security_alerts": len(static_data["security_alerts"]),
+            "read_errors": len(static_data.get("read_errors", [])),
         }
     }, ensure_ascii=False, indent=2))
 
@@ -95,6 +118,8 @@ def cmd_inventory(args):
     ws = resolve_workspace(args.workspace)
     pdir, _, state = _load_project(ws, args.project_id)
     result = build_inventory(pdir / "source" / "snapshot")
+    result["project_id"] = state["project_id"]
+    result["analysis_scope"] = state["analysis_level"]
     atomic_write_json(pdir / "artifacts" / "00_inventory.json", result)
     print(json.dumps({"status": "ok", "file_count": result["file_count"], "broken_references": len(result["broken_references"])}, ensure_ascii=False, indent=2))
 
@@ -105,15 +130,17 @@ def cmd_status(args):
     pdir, _, state = _load_project(ws, args.project_id)
     current_hash = compute_dir_hash(pdir / "source" / "snapshot")
     snapshot_intact = (current_hash == state["source_meta"]["snapshot_hash"])
-    next_pending = [k for k, v in state["stages"].items() if v.get("status") == "pending"]
+    missing = missing_required_stages(state)
     print(json.dumps({
         "project_id": state["project_id"],
         "skill_name": state["skill_name"],
         "analysis_level": state["analysis_level"],
         "snapshot_intact": snapshot_intact,
+        "required_stages": required_stages(state["analysis_level"]),
+        "missing_required": missing,
         "stages": state["stages"],
         "human_gates": state["human_gates"],
-        "next_recommended_stage": next_pending[0] if next_pending else "report",
+        "next_recommended_stage": next_actionable_stage(state),
     }, ensure_ascii=False, indent=2))
 
 
@@ -125,38 +152,110 @@ def cmd_commit(args):
     if compute_dir_hash(pdir / "source" / "snapshot") != state["source_meta"]["snapshot_hash"]:
         sys.exit("致命错误：source/snapshot 哈希校验失败，源码已被篡改，拒绝提交！")
 
-    # 2. Schema 强校验
+    # 2. 阶段依赖检查：禁止跳步提交
+    prereq_errors = check_prerequisites(state, args.artifact)
+    if prereq_errors:
+        print(json.dumps({"status": "prerequisite_error", "errors": prereq_errors}, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
+    # 3. 读取草稿（兼容 Windows BOM），补齐公共字段并绑定真实 project_id
     fname, schema_name = ARTIFACT_MAP[args.artifact]
-    draft_data = json.loads(Path(args.file).read_text(encoding="utf-8"))
+    try:
+        draft_data = enrich_artifact(read_json(Path(args.file)), state)
+    except (json.JSONDecodeError, ValueError) as exc:
+        print(json.dumps({"status": "draft_error", "errors": [str(exc)]}, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
+    # 4. Schema 校验
     if schema_name:
-        schema = json.loads((SCHEMAS_DIR / schema_name).read_text(encoding="utf-8"))
+        schema = read_json(SCHEMAS_DIR / schema_name)
         errors = validate_json_schema(draft_data, schema)
         if errors:
             print(json.dumps({"status": "schema_error", "errors": errors}, ensure_ascii=False, indent=2))
             sys.exit(1)
 
-    # 3. 原子落盘与状态推进
+    # 5. 证据链完整性校验
+    if args.artifact == "review":
+        issue_ids = [i.get("id") for i in draft_data.get("issues", [])]
+        duplicates = sorted({x for x in issue_ids if issue_ids.count(x) > 1})
+        if duplicates:
+            print(json.dumps({"status": "evidence_error", "errors": [f"issue id 重复: {duplicates}"]}, ensure_ascii=False, indent=2))
+            sys.exit(1)
+    if args.artifact == "evidence":
+        evidence_ids = [e.get("evidence_id") for e in draft_data.get("evidence", [])]
+        duplicates = sorted({x for x in evidence_ids if evidence_ids.count(x) > 1})
+        if duplicates:
+            print(json.dumps({"status": "evidence_error", "errors": [f"evidence_id 重复: {duplicates}"]}, ensure_ascii=False, indent=2))
+            sys.exit(1)
+
+        previous_file = pdir / "artifacts" / "08_evidence.json"
+        if previous_file.exists():
+            previous = {e.get("evidence_id"): e for e in read_json(previous_file).get("evidence", [])}
+            current = {e.get("evidence_id"): e for e in draft_data.get("evidence", [])}
+            removed = set(previous) - set(current)
+            changed = [eid for eid in set(previous) & set(current) if previous[eid] != current[eid]]
+            used = referenced_evidence_ids(pdir)
+            errors = []
+            if removed & used:
+                errors.append(f"不能删除仍被产物引用的证据: {sorted(removed & used)}")
+            if changed:
+                errors.append(f"已提交证据不可原地修改，请新增 evidence_id 并保留旧记录: {sorted(changed)}")
+            if errors:
+                print(json.dumps({"status": "evidence_error", "errors": errors}, ensure_ascii=False, indent=2))
+                sys.exit(1)
+
+    evidence_errors = [] if args.artifact == "evidence" else validate_evidence_refs(draft_data, pdir)
+    execution_errors = validate_execution_claims(draft_data, pdir, args.artifact)
+    if evidence_errors or execution_errors:
+        print(json.dumps({
+            "status": "evidence_error",
+            "errors": evidence_errors + execution_errors,
+        }, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
+    # 6. 原子落盘与状态推进
     atomic_write_json(pdir / "artifacts" / fname, draft_data)
     state["stages"][args.artifact] = {"status": "completed", "updated_at": now_iso()}
     atomic_write_json(state_file, state)
-    append_event(pdir, "artifact_committed", "ai_via_cli", {"artifact": args.artifact, "file": fname})
+    append_event(pdir, "artifact_committed", "ai_via_cli", {
+        "artifact": args.artifact,
+        "file": fname,
+        "evidence_refs": len(collect_evidence_ids(draft_data)),
+    })
     sync_workspace_index(ws, args.project_id, state, pdir)
-    print(json.dumps({"status": "ok", "committed": fname, "project_id": args.project_id}, ensure_ascii=False))
+    print(json.dumps({
+        "status": "ok",
+        "committed": fname,
+        "project_id": args.project_id,
+        "next_recommended_stage": next_actionable_stage(state),
+    }, ensure_ascii=False))
 
 
 def cmd_skip(args):
     ws = resolve_workspace(args.workspace)
     pdir, state_file, state = _load_project(ws, args.project_id)
+    current = state["stages"].get(args.artifact, {}).get("status")
+    if current == "completed":
+        sys.exit(f"错误：阶段 '{args.artifact}' 已完成，不能再标记跳过")
+    if not str(args.reason or "").strip():
+        sys.exit("错误：skip 必须给出 reason")
     state["stages"][args.artifact] = {"status": "skipped", "reason": args.reason, "updated_at": now_iso()}
     atomic_write_json(state_file, state)
     append_event(pdir, "stage_skipped", "cli", {"artifact": args.artifact, "reason": args.reason})
     sync_workspace_index(ws, args.project_id, state, pdir)
-    print(json.dumps({"status": "ok", "skipped": args.artifact, "reason": args.reason}, ensure_ascii=False))
+    print(json.dumps({
+        "status": "ok",
+        "skipped": args.artifact,
+        "reason": args.reason,
+        "next_recommended_stage": next_actionable_stage(state),
+    }, ensure_ascii=False))
 
 
 def cmd_approve(args):
     ws = resolve_workspace(args.workspace)
     pdir, state_file, state = _load_project(ws, args.project_id)
+    if compute_dir_hash(pdir / "source" / "snapshot") != state["source_meta"]["snapshot_hash"]:
+        sys.exit("致命错误：source/snapshot 哈希校验失败，拒绝基于被篡改的源码创建 working-copy")
     working_copy = pdir / "source" / "working-copy"
     if not working_copy.exists():
         shutil.copytree(pdir / "source" / "snapshot", working_copy)
@@ -191,13 +290,20 @@ def cmd_verify(args):
     working_copy = pdir / "source" / "working-copy"
     if not working_copy.exists():
         sys.exit("错误：working-copy 不存在，请先执行 approve 并修改副本")
+    if not state.get("human_gates", {}).get("improvement_approved"):
+        sys.exit("错误：尚未通过人工门禁 approve，拒绝执行回归验证")
+    if compute_dir_hash(pdir / "source" / "snapshot") != state["source_meta"]["snapshot_hash"]:
+        sys.exit("致命错误：source/snapshot 哈希校验失败，拒绝在篡改后的快照上验证")
 
-    before = json.loads((pdir / "artifacts" / "01_static.json").read_text(encoding="utf-8"))
+    before = read_json(pdir / "artifacts" / "01_static.json")
     after = run_static_scan(working_copy)
     diff_res = generate_unified_diff(pdir / "source" / "snapshot", working_copy)
 
     verify_data = {
-        "schema_version": "2.0",
+        "schema_version": "3.0",
+        "project_id": state["project_id"],
+        "generated_at": now_iso(),
+        "analysis_scope": state["analysis_level"],
         "verified_at": now_iso(),
         "changed_files": diff_res["changed_files"],
         "token_before": before["total_est_tokens"],
@@ -207,7 +313,7 @@ def cmd_verify(args):
         "security_alerts_delta": len(after["security_alerts"]) - len(before.get("security_alerts", [])),
         "new_security_alerts": after["security_alerts"],
     }
-    atomic_write_json(pdir / "artifacts" / "06_verify.json", verify_data)
+    atomic_write_json(pdir / "artifacts" / "11_verify.json", verify_data)
     state["stages"]["verify"] = {"status": "completed", "updated_at": now_iso()}
     atomic_write_json(state_file, state)
     append_event(pdir, "verification_completed", "cli", {"token_delta": verify_data["token_delta"]})
@@ -219,17 +325,33 @@ def cmd_report(args):
     """确定性汇总所有已校验 JSON 生成终稿 Markdown 报告"""
     ws = resolve_workspace(args.workspace)
     pdir, _, state = _load_project(ws, args.project_id)
+    missing = missing_required_stages(state)
+    if missing and not getattr(args, "draft", False):
+        print(json.dumps({
+            "status": "incomplete",
+            "project_id": state["project_id"],
+            "analysis_level": state["analysis_level"],
+            "missing_required": missing,
+            "hint": "先完成必需阶段，或对无法执行的阶段记录 skip 原因；确需草稿可加 --draft",
+        }, ensure_ascii=False, indent=2))
+        sys.exit(1)
+
     report_md = build_final_report(pdir, state)
     report_file = pdir / "report" / "FINAL_REPORT.md"
     report_file.parent.mkdir(parents=True, exist_ok=True)
     report_file.write_text(report_md, encoding="utf-8")
-    append_event(pdir, "report_generated", "cli", {"file": str(report_file)})
-    print(json.dumps({"status": "ok", "report_file": str(report_file)}, ensure_ascii=False))
+    append_event(pdir, "report_generated", "cli", {"file": str(report_file), "draft": bool(getattr(args, "draft", False)), "missing": missing})
+    print(json.dumps({
+        "status": "ok",
+        "report_file": str(report_file),
+        "draft": bool(getattr(args, "draft", False)),
+        "missing_required": missing,
+    }, ensure_ascii=False))
 
 
 def cmd_list(args):
     ws = resolve_workspace(args.workspace)
-    ws_data = json.loads((ws / "workspace.json").read_text(encoding="utf-8"))
+    ws_data = read_json(ws / "workspace.json")
     projects = list(ws_data.get("projects", {}).values())
     if args.domain:
         projects = [p for p in projects if p.get("domain") == args.domain]
@@ -293,6 +415,7 @@ def main():
 
     p_report = sub.add_parser("report", help="自动汇总所有已校验产物生成终稿报告")
     p_report.add_argument("project_id")
+    p_report.add_argument("--draft", action="store_true", help="允许在必需阶段未完成时生成带警告的草稿报告")
     p_report.add_argument("--workspace")
     p_report.set_defaults(func=cmd_report)
 

@@ -9,3 +9,5 @@
 7. Separate statically inferred operations from runtime-observed operations.
 
 Required outputs: entity list, relation list, CRUD matrix, lifecycle narrative, state transition table, unresolved questions. Never invent a database schema when the Skill only manipulates loose files.
+
+All material claims need `evidence_ids`. The top-level `evidence_ids` is mandatory; per-entity field and per-operation evidence is recommended. If an operation is only inferred, mark its verification status instead of presenting it as observed.

@@ -10,9 +10,9 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from core import ARTIFACT_MAP, SKILL_ROOT
+from core import ARTIFACT_MAP, read_json
 
-VIEWER_HTML = SKILL_ROOT / "viewer" / "index.html"
+VIEWER_HTML = Path(__file__).resolve().parent / "viewer" / "index.html"
 
 
 def start_viewer_server(workspace_dir: Path, port: int = 8765) -> None:
@@ -45,7 +45,7 @@ def start_viewer_server(workspace_dir: Path, port: int = 8765) -> None:
 
             if path == "/api/workspace":
                 ws_file = workspace_dir / "workspace.json"
-                data = json.loads(ws_file.read_text(encoding="utf-8")) if ws_file.exists() else {"domains": {}, "projects": {}}
+                data = read_json(ws_file) if ws_file.exists() else {"domains": {}, "projects": {}}
                 self._send_json(data)
                 return
 
@@ -64,14 +64,14 @@ def start_viewer_server(workspace_dir: Path, port: int = 8765) -> None:
                     return
 
                 payload = {
-                    "state": json.loads((pdir / "state.json").read_text(encoding="utf-8")),
+                    "state": read_json(pdir / "state.json"),
                     "artifacts": {},
                     "patch": (pdir / "changes" / "fix.patch").read_text(encoding="utf-8") if (pdir / "changes" / "fix.patch").exists() else None,
                     "report": (pdir / "report" / "FINAL_REPORT.md").read_text(encoding="utf-8") if (pdir / "report" / "FINAL_REPORT.md").exists() else None,
                 }
                 for key, (fname, _) in ARTIFACT_MAP.items():
                     fpath = pdir / "artifacts" / fname
-                    payload["artifacts"][key] = json.loads(fpath.read_text(encoding="utf-8")) if fpath.exists() else None
+                    payload["artifacts"][key] = read_json(fpath) if fpath.exists() else None
                 self._send_json(payload)
                 return
 

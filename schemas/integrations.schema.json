@@ -1,0 +1,115 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "工具与外部集成清单 (09_integrations.json)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "project_id",
+    "generated_at",
+    "analysis_scope",
+    "integrations"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "analysis_scope": {
+      "type": "string"
+    },
+    "integrations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "purpose",
+          "entrypoint",
+          "side_effects",
+          "evidence_ids"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "cli",
+              "mcp",
+              "api",
+              "model",
+              "service",
+              "script",
+              "file",
+              "other"
+            ]
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "entrypoint": {
+            "type": "string",
+            "description": "调用入口：文件/命令/URL/工具名"
+          },
+          "called_from": {
+            "type": "string"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "side_effects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "config_or_secrets": {
+            "type": "string"
+          },
+          "timeout_retry": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "string"
+          },
+          "error_handling": {
+            "type": "string"
+          },
+          "evidence_ids": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

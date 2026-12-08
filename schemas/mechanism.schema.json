@@ -13,7 +13,11 @@
     "data_flow",
     "state_model",
     "tools",
-    "key_locations"
+    "key_locations",
+    "project_id",
+    "generated_at",
+    "analysis_scope",
+    "evidence_ids"
   ],
   "properties": {
     "schema_version": {
@@ -310,6 +314,22 @@
             "type": "string"
           }
         }
+      }
+    },
+    "project_id": {
+      "type": "string"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "analysis_scope": {
+      "type": "string"
+    },
+    "evidence_ids": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
       }
     }
   }

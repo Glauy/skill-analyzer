@@ -1,4 +1,4 @@
-# Skill Analyzer v3.0 — 分析方法论与专业审查标准
+# Skill Analyzer v3.1 — 分析方法论与专业审查标准
 
 > 本文是 v3 的核心方法论。目标不是给 Skill 打一个分数，而是建立可追溯的理解：它是什么、如何组织、如何运行、数据如何变化、依赖什么、实际效果如何，以及是否值得采用。
 
@@ -88,6 +88,8 @@ Skill 被视为一个由指令入口、知识资产、流程规则、脚本、�
 - `confidence`：high / medium / low。
 
 结论另行记录：`claim`、`classification`（fact / inference / hypothesis / recommendation）、`evidence_ids`、`impact`、`severity`、`verification_status`。
+
+报告与 Schema 统一使用 P0-P3 严重度：P0=critical、P1=high、P2=medium、P3=low/info。审查 Issue 的 `confirmed_issue / high_risk / hypothesis / suggestion` 描述问题性质，与结论分类是两个维度，不能混用。
 
 证据等级建议：E1 源码直接证据；E2 静态结构/规则分析；E3 真实运行观察；E4 外部来源。等级不是质量分数，单个结论可关联多种证据。
 
