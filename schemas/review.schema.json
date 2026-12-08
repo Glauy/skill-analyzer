@@ -1,0 +1,136 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "多视角审查问题清单与分维度评价 (03_review.json)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "perspectives_used",
+    "dimension_scores",
+    "issues"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "perspectives_used": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "dimension_scores": {
+      "type": "array",
+      "description": "按维度独立评价，不以总分掩盖 P0/P1 致命问题",
+      "items": {
+        "type": "object",
+        "required": [
+          "dimension",
+          "status",
+          "score",
+          "rationale"
+        ],
+        "properties": {
+          "dimension": {
+            "enum": [
+              "goal_value",
+              "structure",
+              "methodology",
+              "workflow",
+              "data_state",
+              "security_spec",
+              "cost_efficiency"
+            ]
+          },
+          "status": {
+            "enum": [
+              "pass",
+              "partial",
+              "fail",
+              "unverified",
+              "not_applicable"
+            ]
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "description": "0 表示未验证或不适用，1-5 为评分"
+          },
+          "rationale": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "severity",
+          "conclusion_type",
+          "category",
+          "file_path",
+          "evidence",
+          "recommendation"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "P0",
+              "P1",
+              "P2",
+              "P3"
+            ]
+          },
+          "conclusion_type": {
+            "enum": [
+              "confirmed_issue",
+              "high_risk",
+              "hypothesis",
+              "suggestion"
+            ]
+          },
+          "category": {
+            "enum": [
+              "security",
+              "workflow",
+              "data_flow",
+              "state",
+              "tool",
+              "logic",
+              "cost",
+              "spec"
+            ]
+          },
+          "file_path": {
+            "type": "string"
+          },
+          "line_start": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "line_end": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "recommendation": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

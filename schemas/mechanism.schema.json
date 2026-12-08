@@ -1,0 +1,316 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "领域归类与白盒机制模型 (02_mechanism.json)",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "domain",
+    "goal",
+    "summary",
+    "profile",
+    "methodology",
+    "workflow",
+    "data_flow",
+    "state_model",
+    "tools",
+    "key_locations"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "domain": {
+      "type": "string",
+      "enum": [
+        "software_engineering",
+        "data_analytics",
+        "content_creative",
+        "product_research",
+        "devops_infra",
+        "business_ops",
+        "agent_meta",
+        "other"
+      ]
+    },
+    "sub_domain": {
+      "type": "string"
+    },
+    "goal": {
+      "type": "object",
+      "required": [
+        "core_problem",
+        "target_users",
+        "success_criteria"
+      ],
+      "properties": {
+        "core_problem": {
+          "type": "string"
+        },
+        "target_users": {
+          "type": "string"
+        },
+        "success_criteria": {
+          "type": "string"
+        }
+      }
+    },
+    "summary": {
+      "type": "string"
+    },
+    "profile": {
+      "type": "object",
+      "required": [
+        "skill_types",
+        "value_sources",
+        "verdict_quadrant",
+        "in_scope",
+        "out_of_scope"
+      ],
+      "properties": {
+        "skill_types": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "atomic",
+              "workflow",
+              "composite",
+              "collaborative"
+            ]
+          }
+        },
+        "value_sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "capability_uplift",
+              "encoded_preference",
+              "workflow_orchestration",
+              "tool_integration"
+            ]
+          }
+        },
+        "verdict_quadrant": {
+          "enum": [
+            "high_value_core",
+            "stability_moat",
+            "over_engineered",
+            "high_risk"
+          ]
+        },
+        "in_scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "out_of_scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "methodology": {
+      "type": "object",
+      "required": [
+        "core_approach",
+        "progressive_disclosure",
+        "unverified_assumptions"
+      ],
+      "properties": {
+        "core_approach": {
+          "type": "string",
+          "description": "Skill 采用的核心专业方法或思维框架"
+        },
+        "progressive_disclosure": {
+          "enum": [
+            "good",
+            "partial",
+            "none"
+          ],
+          "description": "是否合理采用渐进式加载控制上下文开销"
+        },
+        "unverified_assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "workflow": {
+      "type": "object",
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label",
+              "node_type"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "node_type": {
+                "enum": [
+                  "start",
+                  "step",
+                  "decision",
+                  "tool_call",
+                  "human_gate",
+                  "end"
+                ]
+              },
+              "source_ref": {
+                "type": "string",
+                "description": "如 SKILL.md:45"
+              }
+            }
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              },
+              "condition": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "data_flow": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "stage",
+          "inputs",
+          "transformation",
+          "outputs"
+        ],
+        "properties": {
+          "stage": {
+            "type": "string"
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "transformation": {
+            "type": "string"
+          },
+          "outputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "risk": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "state_model": {
+      "type": "object",
+      "required": [
+        "persistence_mechanism",
+        "risk_notes"
+      ],
+      "properties": {
+        "persistence_mechanism": {
+          "enum": [
+            "none",
+            "llm_memory_only",
+            "file_artifact",
+            "external_state_machine"
+          ]
+        },
+        "risk_notes": {
+          "type": "string"
+        }
+      }
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "purpose",
+          "has_error_fallback"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "has_error_fallback": {
+            "type": "boolean"
+          },
+          "fallback_detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "key_locations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "file_path",
+          "line_start",
+          "description"
+        ],
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "file_path": {
+            "type": "string"
+          },
+          "line_start": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
