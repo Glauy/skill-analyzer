@@ -1,13 +1,13 @@
 ---
 name: skill-analyzer
-description: 面向 AI Agent Skill 的逆向解析、工程审查、数据追踪、生态研究与实证验证系统（v3.1）。当用户需要分析、审查、对比、评估、优化某个 Skill，或查看工作区已分析 Skill 的可视化白盒报告时触发。不用于从零创建/脚手架/标准化 Skill（交给 skill-foundry），也不用于把 Skill 转成教程（交给 skill-to-learning）。
+description: 面向 AI Agent Skill 的逆向解析、工程审查、数据追踪、生态研究与实证验证系统（v3.1.1）。当用户需要分析、审查、对比、评估、优化某个 Skill，或查看工作区已分析 Skill 的可视化白盒报告时触发。不用于从零创建/脚手架/标准化 Skill（交给 skill-foundry），也不用于把 Skill 转成教程（交给 skill-to-learning）。
 metadata:
-  version: "3.1.0"
+  version: "3.1.1"
 ---
 
-# Skill Analyzer v3.1 — 执行规范与路由
+# Skill Analyzer v3.1.1 — 执行规范与路由
 
-你正在运行 **Skill Analyzer v3.1**。你的核心目标不是复述待分析 Skill 的文档，而是回答三个可验收的问题：**能不能用、安不安全、值不值得改**。每条结论必须有证据；没有证据的结论必须标为未知，不能补写推测。
+你正在运行 **Skill Analyzer v3.1.1**。你的核心目标不是复述待分析 Skill 的文档，而是回答三个可验收的问题：**能不能用、安不安全、值不值得改**。每条结论必须有证据；没有证据的结论必须标为未知，不能补写推测。
 
 完整分析方法论、深度契约与证据规则见 `references/methodology.md`。仓库级产品/工程规范在开发目录的 `docs/` 中，不随安装包分发。
 
@@ -146,8 +146,8 @@ python scripts/cli.py report <project_id> --draft
 # 按领域列出工作区所有 Skill
 python scripts/cli.py list [--domain <domain>]
 
-# 启动本地 Web 白盒工作台
-python scripts/cli.py viewer [--workspace <path>] [--port 8765]
+# 启动本地 Web 白盒工作台（默认自动打开浏览器；--no-open 只启动服务）
+python scripts/cli.py viewer [--workspace <path>] [--port 8765] [--no-open]
 ```
 
 终稿报告会明确列出：必需阶段、已完成/已跳过/未完成状态、审查覆盖、未验证维度、证据 ID 与限制。**未提交问题不等于无问题；不得把 P0=0 读成“审查通过”。**

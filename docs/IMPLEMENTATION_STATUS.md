@@ -11,11 +11,12 @@
 - 运行时验证：新增 `runtime_eval` Schema；`runtime_verified` 必须绑定 `kind=runtime` 证据、运行记录和环境；`examples_eval` 区分 `simulated` / `executed`。
 - 报告门禁：按 quick/standard/deep 检查必需产物；展示审查覆盖、未验证维度、证据 ID 与限制；`--draft` 生成带警告草稿。
 - 兼容 Windows：草稿 JSON 使用 `utf-8-sig` 读取，PowerShell BOM 不再阻塞提交。
-- 安装布局：方法论位于 `references/methodology.md`，Viewer 位于 `scripts/viewer/index.html`，均属于安装清单范围。
+- 安装布局：方法论位于 `references/methodology.md`，Viewer 位于 `scripts/viewer/`（`index.html` / `app.css` / `app.js` / `favicon.svg`），均属于安装清单范围。
+- Viewer 安全：CSP 只允许 `'self'` 资源，无内联脚本/样式/事件处理器；动态内容文本转义；源码读取做快照边界校验。
 - 单元/端到端测试覆盖：生命周期、证据链、阶段顺序、runtime 伪造、BOM、报告门禁、VCS/依赖排除、嵌套根目录、Zip Slip/符号链接。
 
 ## 仍需后续迭代
-- Viewer 仍是轻量页面，尚未完整呈现 v3 新增实体、架构、CRUD、时序和运行轨迹图。
+- Viewer 已升级为工作台：项目导航、总览/机制/模型/审查/证据/实测/报告、源码检查抽屉、浅色/深色主题、响应式布局；尚未渲染实体关系图、CRUD 矩阵图和运行轨迹时序图。
 - `integrations` 与 `runtime_eval` 提供 Agent 产物提交接口，尚无通用 MCP/API 自动发现器或 Agent 运行时驱动器。
 - JSON Schema 校验器仍是 draft-07 子集的零依赖实现，不宣称完整支持 Draft 2020-12；需要完整校验时使用成熟校验器。
 - 外部社区研究需要 Agent/联网研究能力；CLI 不负责抓取 GitHub 指标。

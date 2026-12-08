@@ -360,7 +360,7 @@ def cmd_list(args):
 
 def cmd_viewer(args):
     ws = resolve_workspace(args.workspace)
-    start_viewer_server(ws, args.port)
+    start_viewer_server(ws, args.port, open_browser=not args.no_open)
 
 
 def main():
@@ -426,6 +426,7 @@ def main():
 
     p_view = sub.add_parser("viewer", help="启动本地 Web Viewer 白盒工作台")
     p_view.add_argument("--port", type=int, default=8765)
+    p_view.add_argument("--no-open", action="store_true", help="只启动服务，不自动打开浏览器")
     p_view.add_argument("--workspace")
     p_view.set_defaults(func=cmd_viewer)
 

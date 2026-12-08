@@ -1,4 +1,4 @@
-# Skill Analyzer v3.1
+# Skill Analyzer v3.1.1
 
 面向 AI Agent Skill 的逆向解析、工程审查、数据追踪、生态研究与实证验证系统。
 
@@ -25,6 +25,22 @@ python scripts/cli.py viewer
 ```
 
 Python 3.10+，核心 CLI 使用 Python 标准库。语义分析由兼容 Agent 按 `SKILL.md` 和 references 执行；结构化草稿经 CLI 补齐公共字段、校验 Schema、校验证据引用后提交。
+
+## 查看分析结果（Viewer）
+
+Viewer **没有删除**：它从 `viewer/` 迁移到了 `scripts/viewer/`，这样安装 skill 时会随 `scripts/` 一起分发。启动方式不变：
+
+```bash
+python scripts/cli.py viewer
+# 指定工作区 / 端口；--no-open 只启动服务不自动打开浏览器
+python scripts/cli.py viewer --workspace <path> --port 8765 --no-open
+```
+
+默认打开 `http://127.0.0.1:8765/`，只监听 loopback、只读展示工作区数据。界面包含：项目导航、总览、机制、模型、审查、证据、实测、报告，以及可点击文件/行号的源码检查抽屉。所有动态内容都做文本转义；资源通过 CSP 白名单加载，不依赖外部字体、图标或图表库。
+
+必须通过 `cli.py viewer` 访问；直接双击 `scripts/viewer/index.html` 不会加载 API，也不会应用服务器的安全头。
+
+工作区默认是 `~/.skill-analyzer-workspace`；`init` 时用 `--workspace` 指定其他目录，`viewer` 也要用同一个 `--workspace`。
 
 ## 质量门禁
 

@@ -1,272 +1,151 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
 <head>
-  <meta charset="UTF-8" />
-  <title>Skill Analyzer v3.0 — 白盒工作台</title>
-  <style>
-    :root { --bg: #0f172a; --panel: #1e293b; --border: #334155; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --p0: #ef4444; --p1: #f97316; --p2: #eab308; --ok: #22c55e; }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
-    aside { width: 310px; background: var(--panel); border-right: 1px solid var(--border); padding: 16px; display: flex; flex-direction: column; }
-    #project-list { flex: 1; overflow-y: auto; margin-top: 10px; }
-    select { width: 100%; padding: 8px; border-radius: 6px; background: var(--bg); color: var(--text); border: 1px solid var(--border); margin-top: 8px; }
-    main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
-    header { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; background: var(--panel); }
-    .tabs { display: flex; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-    .tab { padding: 6px 12px; border-radius: 6px; cursor: pointer; background: transparent; color: var(--muted); border: 1px solid transparent; font-size: 13px; }
-    .tab.active { background: #0284c7; color: #fff; }
-    .content { flex: 1; padding: 20px; overflow-y: auto; display: flex; gap: 16px; }
-    .col { flex: 1; min-width: 0; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
-    .project-item { padding: 10px; border-radius: 6px; cursor: pointer; margin-bottom: 8px; border: 1px solid var(--border); }
-    .project-item.active { border-color: var(--accent); background: #0f172a; }
-    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 12px; font-weight: 600; margin-right: 4px; }
-    .P0, .fail, .high { background: var(--p0); color: #fff; }
-    .P1, .partial, .medium { background: var(--p1); color: #fff; }
-    .P2 { background: var(--p2); color: #000; }
-    .P3, .unverified, .low { background: #64748b; color: #fff; }
-    .pass { background: var(--ok); color: #000; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .flow-wrap { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; align-items: center; }
-    .flow-node { padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border); background: #0f172a; font-size: 13px; cursor: pointer; }
-    .node-tool_call { border-color: #38bdf8; }
-    .node-human_gate { border-color: #f97316; background: rgba(249,115,22,0.12); }
-    .node-decision { border-color: #eab308; }
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
-    th, td { border: 1px solid var(--border); padding: 8px; text-align: left; vertical-align: top; }
-    th { background: #0f172a; }
-    pre { background: #020617; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
-    .hl-line { background: rgba(239, 68, 68, 0.28); display: block; border-left: 3px solid var(--p0); padding-left: 6px; }
-    .muted { color: var(--muted); font-size: 13px; }
-    .clickable { cursor: pointer; color: var(--accent); text-decoration: underline; }
-    .filter-bar { display: flex; gap: 8px; margin-bottom: 12px; }
-    .filter-bar select { width: auto; margin-top: 0; }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Skill Analyzer · White-box Workbench</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-  <aside>
-    <h3>工作区 Skill 库 (v3.0)</h3>
-    <select id="domain-filter" onchange="renderProjectList()"><option value="ALL">全部领域</option></select>
-    <div id="project-list" class="muted">加载中...</div>
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="5" rx="1.6"/><rect x="15" y="15" width="6" height="5" rx="1.6"/><path d="M9 6.5h4.5a2 2 0 0 1 2 2v6.5M3 9.5v5a2 2 0 0 0 2 2h4.5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/><path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.3-2.9 7.4-7 9-4.1-1.6-7-4.7-7-9V6l7-2.5Z"/><path d="m9 12 2 2 4-4.5"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3.5h7l5 5v12H6z"/><path d="M13 3.5v5h5M9 13h6M9 16.5h4"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></symbol>
+    <symbol id="i-report" viewBox="0 0 24 24"><path d="M4 4.5h16v15H4z"/><path d="M8 16V10M12 16V7.5M16 16v-4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4.5 4.5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5"/><path d="M20 3.5v5h-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21 20H3L12 3.5Z"/><path d="M12 9v5M12 17.2v.1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8 8"/><path d="M18 14v5.5H4.5V6H10"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13 5l-2 14"/></symbol>
+  </svg>
+
+  <div class="app-shell" id="app-shell">
+    <aside class="rail" id="rail" aria-label="项目导航">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">SA</div>
+        <div class="brand-copy">
+          <strong>Skill Analyzer</strong>
+          <span>white-box workbench</span>
+        </div>
+        <button class="icon-btn rail-close" id="rail-close" type="button" aria-label="关闭项目列表">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+
+      <div class="rail-block">
+        <div class="rail-label">Workspace</div>
+        <div class="workspace-path" id="workspace-path" title="工作区路径">—</div>
+        <label class="search-field">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+          <input id="project-search" type="search" placeholder="搜索项目 / 领域" autocomplete="off" aria-label="搜索项目">
+          <kbd>/</kbd>
+        </label>
+        <select id="domain-filter" class="select" aria-label="按领域筛选">
+          <option value="ALL">全部领域</option>
+        </select>
+      </div>
+
+      <div class="rail-label rail-list-label">
+        <span>Projects</span>
+        <span class="counter" id="project-count">0</span>
+      </div>
+      <div class="project-list" id="project-list" role="list" aria-label="分析项目列表"></div>
+
+      <div class="rail-footer">
+        <div class="rail-status" id="rail-status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>等待连接</span>
+        </div>
+        <button class="btn btn-quiet btn-block" id="refresh-btn" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+          刷新工作区
+        </button>
+        <div class="rail-hint">本地只读 · <code>cli.py viewer</code></div>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menu-btn" type="button" aria-label="打开项目列表">
+          <svg class="icon" aria-hidden="true"><use href="#i-menu"></use></svg>
+        </button>
+        <nav class="crumbs" aria-label="面包屑">
+          <span>Workspace</span>
+          <span class="crumb-sep">/</span>
+          <strong id="crumb-project">未选择项目</strong>
+        </nav>
+        <div class="topbar-actions">
+          <span class="chip mono" id="snapshot-chip" title="快照哈希">snapshot —</span>
+          <button class="icon-btn" id="theme-btn" type="button" aria-label="切换主题" title="切换主题">
+            <svg class="icon" aria-hidden="true"><use href="#i-sun"></use></svg>
+          </button>
+          <button class="btn btn-outline" id="refresh-project" type="button" disabled>
+            <svg class="icon" aria-hidden="true"><use href="#i-refresh"></use></svg>
+            重新载入
+          </button>
+        </div>
+      </header>
+
+      <section class="project-head" id="project-head" aria-label="项目概览">
+        <div class="project-title-row">
+          <div class="project-title-copy">
+            <div class="eyebrow" id="project-domain">SELECT A PROJECT</div>
+            <h1 id="project-title">白盒分析工作台</h1>
+            <p class="project-sub" id="project-sub">从左侧选择分析项目，或运行 <code>python scripts/cli.py init &lt;skill&gt;</code> 创建。</p>
+          </div>
+          <div class="head-badges" id="head-badges"></div>
+        </div>
+        <nav class="tabs" id="tabs" role="tablist" aria-label="分析视图"></nav>
+      </section>
+
+      <section class="content" id="content" aria-live="polite">
+        <div class="empty-state" id="empty-state">
+          <div class="empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-grid"></use></svg></div>
+          <h2>还没有分析项目</h2>
+          <p>用 CLI 导入一个 Skill，证据、审查和报告会在这里汇总。</p>
+          <pre class="command">python scripts/cli.py init ./my-skill --level standard
+python scripts/cli.py viewer</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="scrim" id="scrim" hidden></div>
+
+  <aside class="drawer" id="source-drawer" aria-hidden="true" aria-labelledby="drawer-title">
+    <header class="drawer-head">
+      <div>
+        <div class="eyebrow">SOURCE INSPECTOR</div>
+        <h2 id="drawer-title">源码检查器</h2>
+        <div class="drawer-meta" id="drawer-meta">—</div>
+      </div>
+      <div class="drawer-actions">
+        <button class="icon-btn" id="copy-source" type="button" aria-label="复制路径" title="复制路径">
+          <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+        </button>
+        <button class="icon-btn" id="close-drawer" type="button" aria-label="关闭源码检查器" title="关闭">
+          <svg class="icon" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+    </header>
+    <div class="drawer-path" id="drawer-path">—</div>
+    <pre class="source-view" id="source-view" tabindex="0">选择文件与行号后在这里查看源码。</pre>
   </aside>
 
-  <main>
-    <header>
-      <div><strong id="title">请选择左侧 Skill</strong> <span id="meta" class="muted"></span></div>
-      <div id="header-domain"></div>
-    </header>
-    <div class="tabs">
-      <button class="tab active" onclick="switchTab('overview', this)">1. 领域与价值</button>
-      <button class="tab" onclick="switchTab('anatomy', this)">2. 流程 / 数据流 / 工具</button>
-      <button class="tab" onclick="switchTab('review', this)">3. 问题与评分</button>
-      <button class="tab" onclick="switchTab('eval', this)">4. 示例实测对比</button>
-      <button class="tab" onclick="switchTab('ecosystem', this)">5. 生态冲突</button>
-      <button class="tab" onclick="switchTab('report', this)">6. 报告与回归 Diff</button>
-    </div>
-    <div class="content">
-      <div class="col" id="main-view"></div>
-      <div class="col" id="source-panel" style="display:none; max-width:45%;">
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
-            <strong id="source-title">源码定位</strong>
-            <button onclick="document.getElementById('source-panel').style.display='none'" style="cursor:pointer;padding:2px 8px;">关闭</button>
-          </div>
-          <pre id="source-code"></pre>
-        </div>
-      </div>
-    </div>
-  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script>
-    // All untrusted source-derived strings must be escaped before insertion into HTML templates.
-    function esc(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
-    function jsPath(value) { return encodeURIComponent(String(value ?? '')).replace(/'/g, '%27'); }
-    let workspaceData = { domains: {}, projects: {} };
-    let currentProjectId = null, currentData = null, currentTab = 'overview';
-    let sevFilter = 'ALL';
-
-    async function loadWorkspace() {
-      const res = await fetch('/api/workspace');
-      workspaceData = await res.json();
-      const sel = document.getElementById('domain-filter');
-      const prev = sel.value;
-      const domains = Object.keys(workspaceData.domains || {});
-      sel.innerHTML = `<option value="ALL">全部领域 (${Object.keys(workspaceData.projects || {}).length})</option>` +
-        domains.map(d => `<option value="${esc(d)}">${esc(d)} (${workspaceData.domains[d].length})</option>`).join('');
-      if (domains.includes(prev)) sel.value = prev;
-      renderProjectList();
-    }
-
-    function renderProjectList() {
-      const filter = document.getElementById('domain-filter').value;
-      const list = document.getElementById('project-list');
-      let projects = Object.values(workspaceData.projects || {});
-      if (filter !== 'ALL') projects = projects.filter(p => p.domain === filter);
-      if (!projects.length) { list.innerHTML = '<div class="muted" style="margin-top:10px;">该领域暂无 Skill</div>'; return; }
-      list.innerHTML = projects.map(p => `
-        <div class="project-item ${p.project_id === currentProjectId ? 'active' : ''}" onclick="selectProject(decodeURIComponent('${jsPath(p.project_id)}'))">
-          <div><strong>${esc(p.skill_name)}</strong></div>
-          <div style="margin-top:4px;"><span class="badge" style="background:#334155;">${esc(p.domain || 'unclassified')}</span><span class="muted">${esc(p.sub_domain || '')}</span></div>
-          <div class="muted" style="margin-top:4px;">Token:~${esc(p.metrics.est_tokens)} | P0:${esc(p.metrics.p0_issues)} | 预警:${esc(p.metrics.security_alerts || 0)}</div>
-        </div>
-      `).join('');
-      if (!currentProjectId && projects.length) selectProject(projects[0].project_id);
-    }
-
-    async function selectProject(id) {
-      currentProjectId = id;
-      const res = await fetch(`/api/project/${id}`);
-      currentData = await res.json();
-      document.getElementById('title').textContent = currentData.state.skill_name;
-      document.getElementById('meta').textContent = `(${esc(currentData.state.analysis_level)} | ${esc(currentData.state.source_meta.snapshot_hash.slice(0, 15))}...)`;
-      const mc = currentData.artifacts.mechanism;
-      document.getElementById('header-domain').innerHTML = mc ? `<span class="badge" style="background:#0284c7;">${esc(mc.domain)}</span> <span class="muted">${esc(mc.sub_domain || '')}</span>` : '';
-      render();
-      renderProjectList();
-    }
-
-    function switchTab(tab, btn) {
-      currentTab = tab;
-      document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
-      btn.classList.add('active');
-      render();
-    }
-
-    async function inspectSource(filePath, lineStart) {
-      if (!filePath) return;
-      const res = await fetch(`/api/project/${currentProjectId}/source?path=${encodeURIComponent(filePath)}`);
-      if (!res.ok) return alert('无法读取源码文件: ' + filePath);
-      const { content } = await res.json();
-      document.getElementById('source-panel').style.display = 'block';
-      document.getElementById('source-title').textContent = `${filePath} (第 ${lineStart || 1} 行)`;
-      document.getElementById('source-code').textContent = content.split('\n').map((l, i) => `${String(i + 1).padStart(4, ' ')} | ${l}`).join('\n');
-    }
-
-    function parseRefAndInspect(ref) {
-      if (!ref) return;
-      const [fp, ln] = ref.split(':');
-      inspectSource(fp, parseInt(ln || '1', 10));
-    }
-
-    function render() {
-      if (!currentData) return;
-      const view = document.getElementById('main-view');
-      const { static: st, mechanism: mc, review: rv, examples_eval: ev, ecosystem: eco, verify: ver } = currentData.artifacts;
-
-      if (currentTab === 'overview') {
-        const alertsHtml = (st && st.security_alerts && st.security_alerts.length) ? `
-          <div class="card"><h3>静态安全预扫预警 (${st.security_alerts.length})</h3>
-            <table><tr><th>级别</th><th>角色</th><th>规则</th><th>位置</th><th>说明</th></tr>
-              ${st.security_alerts.map(a => `<tr><td><span class="badge ${esc(a.severity)}">${esc(a.severity)}</span></td><td>${esc(a.file_role || 'unknown')}</td><td>${esc(a.rule_id)}</td><td><span class="clickable" onclick="inspectSource(decodeURIComponent('${jsPath(a.file)}'), ${Number(a.line) || 1})">${esc(a.file)}:${esc(a.line)}</span></td><td>${esc(a.description)}</td></tr>`).join('')}
-            </table></div>` : '';
-        view.innerHTML = `
-          <div class="card">
-            <h3>领域归类与核心目标</h3>
-            ${mc ? `
-              <p style="margin-top:8px;"><strong>核心本质：</strong>${esc(mc.summary)}</p>
-              <p style="margin-top:6px;"><strong>解决的问题：</strong>${esc(mc.goal.core_problem)}</p>
-              <p style="margin-top:6px;"><strong>专业方法：</strong>${esc(mc.methodology.core_approach)}（渐进式加载：${esc(mc.methodology.progressive_disclosure)}）</p>
-              <div style="margin-top:10px;">
-                <span class="badge" style="background:#0284c7;">象限: ${esc(mc.profile.verdict_quadrant)}</span>
-                <span class="badge" style="background:#334155;">类型: ${esc(mc.profile.skill_types.join(', '))}</span>
-                <span class="badge" style="background:#334155;">文件数: ${esc(st ? st.file_count : 0)}</span>
-                <span class="badge" style="background:#334155;">总 Token: ~${esc(st ? st.total_est_tokens : 0)}</span>
-              </div>` : '<p class="muted" style="margin-top:8px;">尚未完成阶段 2 机制分析</p>'}
-          </div>
-          ${alertsHtml}
-          <div class="card">
-            <h3>关键代码位置（点击直达源码）</h3>
-            ${mc && mc.key_locations.length ? `<table><tr><th>角色</th><th>位置</th><th>说明</th></tr>` +
-              mc.key_locations.map(k => `<tr><td><strong>${esc(k.role)}</strong></td><td><span class="clickable" onclick="inspectSource(decodeURIComponent('${jsPath(k.file_path)}'), ${Number(k.line_start) || 1})">${esc(k.file_path)}:${esc(k.line_start)}</span></td><td>${esc(k.description)}</td></tr>`).join('') +
-              `</table>` : '<div class="muted" style="margin-top:6px;">暂无关键位置标注</div>'}
-          </div>`;
-      } else if (currentTab === 'anatomy') {
-        if (!mc) { view.innerHTML = '<div class="card muted">尚未完成机制分析</div>'; return; }
-        view.innerHTML = `
-          <div class="card">
-            <h3>核心流程拓扑（点击节点定位源码）</h3>
-            <div class="flow-wrap">
-              ${mc.workflow.nodes.map((n, idx) => `
-                <div class="flow-node node-${esc(n.node_type)}" onclick="parseRefAndInspect(decodeURIComponent('${jsPath(n.source_ref || '')}'))">
-                  <div class="muted">[${esc(n.node_type)}] ${esc(n.id)}</div>
-                  <div><strong>${esc(n.label)}</strong></div>
-                </div>${idx < mc.workflow.nodes.length - 1 ? '<span class="muted">→</span>' : ''}
-              `).join('')}
-            </div>
-          </div>
-          <div class="card">
-            <h3>数据流转矩阵</h3>
-            <table><tr><th>阶段</th><th>输入</th><th>转换逻辑</th><th>输出</th><th>风险</th></tr>
-              ${mc.data_flow.map(d => `<tr><td><strong>${esc(d.stage)}</strong></td><td>${esc(d.inputs.join(', '))}</td><td>${esc(d.transformation)}</td><td>${esc(d.outputs.join(', '))}</td><td class="muted">${esc(d.risk || '-')}</td></tr>`).join('')}
-            </table>
-          </div>
-          <div class="card">
-            <h3>状态管理 & 工具调用兜底</h3>
-            <p style="margin:6px 0;"><strong>状态持久化：</strong>${esc(mc.state_model.persistence_mechanism)} — <span class="muted">${esc(mc.state_model.risk_notes)}</span></p>
-            <table><tr><th>工具名</th><th>用途</th><th>错误兜底</th><th>兜底说明</th></tr>
-              ${mc.tools.map(t => `<tr><td><strong>${esc(t.name)}</strong></td><td>${esc(t.purpose)}</td><td>${t.has_error_fallback ? '<span style="color:var(--ok);">有</span>' : '<span style="color:var(--p0);">无</span>'}</td><td>${esc(t.fallback_detail || '-')}</td></tr>`).join('')}
-            </table>
-          </div>`;
-      } else if (currentTab === 'review') {
-        if (!rv) { view.innerHTML = '<div class="card muted">尚未完成多视角审查</div>'; return; }
-        const filtered = sevFilter === 'ALL' ? rv.issues : rv.issues.filter(i => i.severity === sevFilter);
-        view.innerHTML = `
-          <div class="card">
-            <h3>分维度状态评分</h3>
-            <table><tr><th>维度</th><th>状态</th><th>分数</th><th>依据</th></tr>
-              ${(rv.dimension_scores || []).map(s => `<tr><td><strong>${esc(s.dimension)}</strong></td><td><span class="badge ${esc(s.status)}">${esc(s.status)}</span></td><td>${esc(s.score)}/5</td><td>${esc(s.rationale)}</td></tr>`).join('')}
-            </table>
-          </div>
-          <div class="filter-bar">
-            <select onchange="sevFilter=this.value;render();">
-              <option value="ALL" ${sevFilter==='ALL'?'selected':''}>全部级别 (${rv.issues.length})</option>
-              <option value="P0" ${sevFilter==='P0'?'selected':''}>仅 P0 致命</option>
-              <option value="P1" ${sevFilter==='P1'?'selected':''}>仅 P1 严重</option>
-              <option value="P2" ${sevFilter==='P2'?'selected':''}>仅 P2 一般</option>
-              <option value="P3" ${sevFilter==='P3'?'selected':''}>仅 P3 轻微</option>
-            </select>
-          </div>` +
-          filtered.map(i => `
-            <div class="card" style="cursor:pointer;" onclick="inspectSource(decodeURIComponent('${jsPath(i.file_path)}'), ${Number(i.line_start) || 1})">
-              <span class="badge ${esc(i.severity)}">${esc(i.severity)}</span>
-              <span class="badge" style="background:#334155;">${esc(i.conclusion_type)}</span>
-              <span class="badge" style="background:#334155;">${esc(i.category)}</span>
-              <strong>${esc(i.title)}</strong>
-              <div class="muted" style="margin-top:6px;">位置: ${esc(i.file_path)}:${esc(i.line_start || '?')} (点击查看源码)</div>
-              <div style="margin-top:6px;">证据: ${esc(i.evidence)}</div>
-              ${(i.evidence_ids || []).length ? `<div class="muted" style="margin-top:4px;">证据ID: ${i.evidence_ids.map(e => esc(e)).join(', ')}</div>` : ''}
-              <div class="muted" style="margin-top:4px;">建议: ${esc(i.recommendation)}</div>
-            </div>`).join('');
-      } else if (currentTab === 'eval') {
-        if (!ev) { view.innerHTML = '<div class="card muted">未执行示例实测（可能为 Quick 模式跳过）</div>'; return; }
-        const evalMode = ev.evaluation_mode === 'executed' ? '真实执行' : '模拟/设计对比（非真实运行）';
-        view.innerHTML = `<div class="card"><h3>综合实测结论（${esc(evalMode)}）</h3><p style="margin-top:6px;">${esc(ev.overall_verdict)}</p></div>` +
-          ev.cases.map(c => `
-            <div class="card">
-              <strong>[${esc(c.case_type)}] ${esc(c.prompt)}</strong>
-              <div class="grid-2" style="margin-top:10px;">
-                <div><div class="muted">Baseline (无 Skill) | 轮次:${esc(c.baseline.turns)} | Token:${esc(c.baseline.est_tokens)} | 工具:${esc(c.baseline.tool_calls)}</div><pre>${esc(c.baseline.trajectory_summary)}</pre></div>
-                <div><div class="muted">Target (有 Skill) | 轮次:${esc(c.target.turns)} | Token:${esc(c.target.est_tokens)} | 工具:${esc(c.target.tool_calls)}</div><pre>${esc(c.target.trajectory_summary)}</pre></div>
-              </div>
-              <div style="margin-top:8px;color:#38bdf8;">过程差异分析: ${esc(c.delta_analysis)}</div>
-            </div>`).join('');
-      } else if (currentTab === 'ecosystem') {
-        if (!eco) { view.innerHTML = '<div class="card muted">尚未完成生态冲突检测</div>'; return; }
-        view.innerHTML = eco.conflicts.length ? eco.conflicts.map(c => `
-          <div class="card">
-            <span class="badge ${esc(c.severity)}">${esc(c.conflict_type)} (${esc(c.severity)})</span> <strong>vs ${esc(c.target_project)}</strong>
-            <p style="margin-top:6px;">${esc(c.description)}</p>
-            <div class="muted" style="margin-top:4px;">解决建议: ${esc(c.resolution)}</div>
-          </div>`).join('') : '<div class="card" style="color:var(--ok);">未发现与工作区其他 Skill 的明显冲突。</div>';
-      } else if (currentTab === 'report') {
-        const verHtml = ver ? `<div class="card"><h3>回归验证结果</h3><pre>${esc(JSON.stringify(ver, null, 2))}</pre></div>` : '';
-        const patchHtml = currentData.patch ? `<div class="card"><h3>源码 Diff (changes/fix.patch)</h3><pre>${esc(currentData.patch)}</pre></div>` : '';
-        const repHtml = currentData.report ? `<div class="card"><h3>终稿报告 (FINAL_REPORT.md)</h3><pre>${esc(currentData.report)}</pre></div>` : '<div class="card muted">尚未运行 cli.py report 生成终稿报告</div>';
-        view.innerHTML = verHtml + patchHtml + repHtml;
-      }
-    }
-
-    loadWorkspace();
-  </script>
+  <script src="/app.js" defer></script>
 </body>
 </html>

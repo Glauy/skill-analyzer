@@ -10,6 +10,10 @@ python scripts/cli.py report <project_id>
 python scripts/cli.py viewer --workspace <workspace>
 ```
 
+Viewer 从 `scripts/viewer/` 提供（安装包内），默认在 `http://127.0.0.1:8765/` 启动并自动打开浏览器；`--no-open` 只启动服务。它是只读工作台，包含总览、机制、模型、审查、证据、实测、报告和源码检查抽屉。默认工作区是 `~/.skill-analyzer-workspace`，与 `init` 使用同一个 `--workspace`。
+
+请通过 `cli.py viewer` 访问；直接双击 `index.html` 不会加载 API。
+
 `init` copies source into original/snapshot, excludes VCS/dependency directories, and performs static pre-scan. `inventory` creates deterministic project structure and reference inventory. Semantic artifacts are produced by the Agent according to `SKILL.md` and `references/`, then submitted through `commit`.
 
 ## Required stages
