@@ -1,9 +1,16 @@
 # Changelog
 
+## 3.1.2
+- Viewer 模型页新增实体关系图（SVG，自动布局、关系方向/类型）与 CRUD 矩阵（流程节点 × 实体 × C/R/U/D）。
+- Viewer 实测页改为运行用例时间线：通过/失败状态、命令、结果、耗时、Token、工具调用、run record 与证据。
+- 报告页新增 `.md` 下载；标签页支持左右方向键/Home/End 切换；源码抽屉增加焦点恢复。
+- README 增加 Viewer 总览截图；移动端表格/ER 图支持横向滚动并给出提示。
+
 ## 3.1.1
 - Viewer 重做为产品级白盒工作台：深墨项目导航 + 浅色/深色双主题、总览 bento、机制/模型/审查/证据/实测/报告分栏、源码检查抽屉。
 - Viewer 拆分为 `scripts/viewer/index.html` + `app.css` + `app.js` + `favicon.svg`；CSP 只允许 `'self'`，移除内联脚本、内联样式和内联事件处理器。
-- Viewer 新增：项目搜索与领域筛选、审查 Issue 严重度过滤/搜索、证据 kind 过滤/搜索、证据 ID 跳转、报告 Markdown 渲染、源码 Diff、运行状态与示例对比条形图。
+- Viewer 新增：项目搜索与领域筛选、审查 Issue 严重度过滤/搜索、证据 kind 过滤/搜索、证据 ID 跳转、报告 Markdown 渲染与下载、源码 Diff、运行状态与示例对比条形图。
+- Viewer 模型页新增实体关系图（SVG）与 CRUD 矩阵；实测页改为运行时间线（通过/失败、命令、耗时、Token、工具调用、证据）。
 - `cli.py viewer` 默认自动打开浏览器；新增 `--no-open` 只启动服务。
 - Viewer API 增加工作区路径与快照完整性检查（`snapshot_intact`）；源码抽屉按行号定位并高亮。
 - 文档补充 Viewer 位置与启动方式，明确它没有被删除，而是随 `scripts/` 一起安装。

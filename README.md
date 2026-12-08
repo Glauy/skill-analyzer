@@ -1,8 +1,10 @@
-# Skill Analyzer v3.1.1
+# Skill Analyzer v3.1.2
 
 面向 AI Agent Skill 的逆向解析、工程审查、数据追踪、生态研究与实证验证系统。
 
 核心目标：回答三个问题——**能不能用、安不安全、值不值得改**。每条重要结论必须关联证据 ID；没有证据就标未知。
+
+![Skill Analyzer Viewer 总览](docs/viewer-overview.png)
 
 ## 核心文档
 

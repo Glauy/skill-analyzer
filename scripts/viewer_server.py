@@ -139,7 +139,7 @@ def start_viewer_server(workspace_dir: Path, port: int = 8765, open_browser: boo
 
     server = HTTPServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{port}/"
-    print(f"[Skill Analyzer Viewer v3.1.1] 已启动: {url}")
+    print(f"[Skill Analyzer Viewer v3.1.2] 已启动: {url}")
     print(f"[Workspace] {workspace_dir}")
     print("按 Ctrl+C 停止服务。")
     if open_browser:

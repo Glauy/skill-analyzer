@@ -651,9 +651,168 @@ function renderMechanism() {
   </div>`;
 }
 
+function shortText(value, limit) {
+  const text = String(value ?? '');
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+}
+
+function renderErDiagram(dm) {
+  const entities = dm?.entities || [];
+  if (!entities.length) {
+    return `<div class="empty-inline"><strong>没有实体</strong>提交 data_model 后生成实体关系图</div>`;
+  }
+  const relations = dm?.relations || [];
+  const cardW = 220;
+  const cardH = 64;
+  const count = entities.length;
+  let width = 960;
+  let height;
+  let positions;
+  if (count === 1) {
+    height = 360;
+    positions = [{ x: width / 2 - cardW / 2, y: height / 2 - cardH / 2 }];
+  } else if (count <= 4) {
+    height = 520;
+    const cx = width / 2;
+    const cy = height / 2;
+    const radius = 190;
+    positions = entities.map((_, index) => {
+      const angle = -Math.PI / 2 + (index * 2 * Math.PI) / count;
+      return { x: cx + Math.cos(angle) * radius - cardW / 2, y: cy + Math.sin(angle) * radius - cardH / 2 };
+    });
+  } else {
+    const rows = Math.ceil(count / 2);
+    height = rows * 150 + 80;
+    positions = entities.map((_, index) => ({
+      x: index % 2 === 0 ? 70 : 650,
+      y: 60 + Math.floor(index / 2) * 150,
+    }));
+  }
+  const indexByKey = new Map();
+  entities.forEach((entity, index) => {
+    indexByKey.set(String(entity.id), index);
+    indexByKey.set(String(entity.name), index);
+  });
+  const edges = relations.map((relation) => {
+    const fromIndex = indexByKey.get(String(relation.from));
+    const toIndex = indexByKey.get(String(relation.to));
+    if (fromIndex === undefined || toIndex === undefined) return '';
+    const from = positions[fromIndex];
+    const to = positions[toIndex];
+    const ax = from.x + cardW / 2;
+    const ay = from.y + cardH / 2;
+    const bx = to.x + cardW / 2;
+    const by = to.y + cardH / 2;
+    if (ax === bx && ay === by) return '';
+    const dx = bx - ax;
+    const dy = by - ay;
+    const length = Math.hypot(dx, dy) || 1;
+    const ux = dx / length;
+    const uy = dy / length;
+    const fromScale = 1 / Math.sqrt((ux / (cardW / 2 + 10)) ** 2 + (uy / (cardH / 2 + 10)) ** 2);
+    const toScale = 1 / Math.sqrt((ux / (cardW / 2 + 10)) ** 2 + (uy / (cardH / 2 + 10)) ** 2);
+    const sx = ax + ux * fromScale;
+    const sy = ay + uy * fromScale;
+    const tx = bx - ux * toScale;
+    const ty = by - uy * toScale;
+    const label = relation.type ? shortText(relation.type, 20) : '';
+    return `<g class="er-edge-group">
+      <path class="er-edge" d="M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${tx.toFixed(1)} ${ty.toFixed(1)}" marker-end="url(#er-arrow)"></path>
+      ${label ? `<text class="er-edge-label" x="${((sx + tx) / 2).toFixed(1)}" y="${((sy + ty) / 2 - 5).toFixed(1)}">${esc(label)}</text>` : ''}
+    </g>`;
+  }).join('');
+  const nodes = entities.map((entity, index) => {
+    const position = positions[index];
+    const fieldCount = (entity.fields || []).length;
+    return `<g class="er-node">
+      <title>${esc(entity.purpose || entity.name || '')}</title>
+      <rect x="${position.x}" y="${position.y}" width="${cardW}" height="${cardH}" rx="12"></rect>
+      <text class="er-name" x="${position.x + 14}" y="${position.y + 25}">${esc(shortText(entity.name || entity.id, 24))}</text>
+      <text class="er-meta" x="${position.x + 14}" y="${position.y + 44}">${fieldCount} fields · ${relations.filter((relation) => String(relation.from) === String(entity.id) || String(relation.from) === String(entity.name)).length} out</text>
+    </g>`;
+  }).join('');
+  return `<div class="er-canvas">
+    <svg class="er-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="实体关系图">
+      <defs><marker id="er-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path class="er-arrow-head" d="M0,0 L6,3 L0,6 Z"></path></marker></defs>
+      ${edges}
+      ${nodes}
+    </svg>
+  </div>
+  <div class="er-legend"><span class="er-legend-node"></span>实体 / fields 数量<span class="er-legend-edge"></span>关系方向与类型</div>`;
+}
+
+function renderCrudMatrix(dm, mech) {
+  const entities = dm?.entities || [];
+  const operations = dm?.operations || [];
+  if (!entities.length || !operations.length) {
+    return `<div class="empty-inline"><strong>没有 CRUD 记录</strong>提交 data_model.operations 后生成矩阵</div>`;
+  }
+  const letter = { create: 'C', read: 'R', update: 'U', delete: 'D' };
+  const order = { create: 0, read: 1, update: 2, delete: 3 };
+  const nodeOrder = (mech?.workflow?.nodes || []).map((node) => String(node.id));
+  const nodes = [...new Set(operations.map((operation) => String(operation.workflow_node)))]
+    .sort((a, b) => {
+      const ai = nodeOrder.indexOf(a);
+      const bi = nodeOrder.indexOf(b);
+      return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi) || a.localeCompare(b);
+    });
+  const headers = entities.map((entity) => `<th>${esc(shortText(entity.name || entity.id, 18))}</th>`).join('');
+  const rows = nodes.map((node) => {
+    const cells = entities.map((entity) => {
+      const matches = operations.filter((operation) => {
+        const sameNode = String(operation.workflow_node) === node;
+        const sameEntity = String(operation.entity) === String(entity.id) || String(operation.entity) === String(entity.name);
+        return sameNode && sameEntity;
+      });
+      const letters = [...new Set(matches.map((operation) => operation.operation))]
+        .sort((a, b) => (order[a] ?? 9) - (order[b] ?? 9))
+        .map((operation) => `<span class="crud-letter is-${esc(operation)}">${esc(letter[operation] || '?')}</span>`)
+        .join('');
+      return `<td class="crud-cell">${letters || `<span class="crud-empty">·</span>`}</td>`;
+    }).join('');
+    const label = (mech?.workflow?.nodes || []).find((item) => String(item.id) === node);
+    return `<tr><th scope="row"><span class="mono">${esc(node)}</span>${label ? `<span class="crud-node-label">${esc(label.label)}</span>` : ''}</th>${cells}</tr>`;
+  }).join('');
+  return `<div class="table-wrap"><table class="table crud-matrix">
+    <thead><tr><th>流程节点 / 实体</th>${headers}</tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>
+  <div class="crud-legend"><span class="crud-letter is-create">C</span>create <span class="crud-letter is-read">R</span>read <span class="crud-letter is-update">U</span>update <span class="crud-letter is-delete">D</span>delete</div>`;
+}
+
+function renderRuntimeTimeline(runtime) {
+  const cases = runtime?.cases || [];
+  if (!cases.length) {
+    return `<div class="empty-inline"><strong>没有运行用例</strong>模拟走查不能标为 runtime_verified</div>`;
+  }
+  return `<ol class="timeline">${cases.map((item) => {
+    const failed = Number(item.exit_code ?? 0) !== 0 || /拒绝|失败|error|fail/i.test(String(item.result || ''));
+    const metrics = [
+      item.duration_s !== undefined ? `${esc(item.duration_s)}s` : '',
+      item.est_tokens !== undefined ? `~${esc(item.est_tokens)} tokens` : '',
+      item.tool_calls !== undefined ? `${esc(item.tool_calls)} tools` : '',
+    ].filter(Boolean).join(' · ');
+    return `<li class="timeline-item ${failed ? 'is-fail' : 'is-pass'}">
+      <span class="timeline-dot"></span>
+      <div class="timeline-card">
+        <div class="row-between">
+          <div><span class="tag">${esc(item.case_id)}</span> <strong>${esc(item.case_type || 'case')}</strong></div>
+          ${chip(failed ? '失败' : '通过', failed ? 'critical' : 'ok')}
+        </div>
+        ${item.prompt ? `<p class="timeline-prompt">${esc(item.prompt)}</p>` : ''}
+        ${item.command ? `<div class="timeline-command">${esc(item.command)}</div>` : ''}
+        <div class="timeline-result">${esc(item.result || '—')}</div>
+        <div class="timeline-meta">${metrics}${item.run_record ? ` · ${esc(item.run_record)}` : ''}</div>
+        ${evidenceIdsHtml(item.evidence_ids)}
+      </div>
+    </li>`;
+  }).join('')}</ol>`;
+}
+
 function renderModels() {
   const arch = artifacts().architecture;
   const dm = artifacts().data_model;
+  const mech = artifacts().mechanism;
   const integrations = artifacts().integrations;
   const eco = artifacts().ecosystem;
   if (!arch && !dm && !integrations && !eco) {
@@ -693,6 +852,14 @@ function renderModels() {
       <p class="issue-reco"><strong>建议：</strong>${esc(conflict.resolution || '—')}</p>
     </div>`).join('');
   return `<div class="bento">
+    ${dm ? `<article class="card span-12 stack-card">
+      <div class="card-head"><div><h2 class="card-title">实体关系图</h2><p class="card-kicker">${(dm.entities || []).length} 个实体 · ${(dm.relations || []).length} 条关系</p></div>${evidenceIdsHtml(dm.evidence_ids)}</div>
+      ${renderErDiagram(dm)}
+    </article>
+    <article class="card span-12 stack-card">
+      <div class="card-head"><div><h2 class="card-title">CRUD 矩阵</h2><p class="card-kicker">流程节点 × 数据实体 × 操作</p></div>${evidenceIdsHtml(dm.evidence_ids)}</div>
+      ${renderCrudMatrix(dm, mech)}
+    </article>` : ''}
     <article class="card span-6 stack-card">
       <div class="card-head"><div><h2 class="card-title">架构与模块</h2><p class="card-kicker">${(arch?.modules || []).length} 个模块 · ${(arch?.dependencies || []).length} 条依赖</p></div>${evidenceIdsHtml(arch?.evidence_ids)}</div>
       <div class="module-list">${modules || `<div class="empty-inline">尚未提交架构模型</div>`}</div>
@@ -842,14 +1009,6 @@ function renderRuntime() {
   }
   const runtimeStatus = runtime?.verification_status || 'not_assessed';
   const runtimeTone = runtimeStatus === 'runtime_verified' ? 'is-verified' : runtimeStatus === 'contradicted' ? 'is-risk' : '';
-  const runtimeCases = (runtime?.cases || []).map((item) => `
-    <tr>
-      <td><strong>${esc(item.case_id)}</strong><div class="muted tiny">${esc(item.case_type || '—')}</div></td>
-      <td class="mono tiny">${esc(item.command || '—')}</td>
-      <td class="mono tiny">${esc(item.run_record || '—')}</td>
-      <td>${esc(item.result || '—')}</td>
-      <td>${evidenceIdsHtml(item.evidence_ids)}</td>
-    </tr>`).join('');
   const exampleRows = (examples?.cases || []).map((item) => {
     const maxTurns = Math.max(num(item.baseline?.turns), num(item.target?.turns), 1);
     const maxTokens = Math.max(num(item.baseline?.est_tokens), num(item.target?.est_tokens), 1);
@@ -880,7 +1039,7 @@ function renderRuntime() {
         <div class="grow"><h3>运行时验证：${esc(runtimeLabel(runtimeStatus))}</h3><p>${esc(runtime?.environment || '未记录环境；runtime_verified 必须绑定 kind=runtime 证据')}</p></div>
         ${chip(runtimeLabel(runtimeStatus), runtimeStatus === 'runtime_verified' ? 'ok' : runtimeStatus === 'contradicted' ? 'critical' : 'muted')}
       </div>
-      ${runtimeCases ? `<div class="table-wrap"><table class="table"><thead><tr><th>用例</th><th>命令</th><th>Run record</th><th>结果</th><th>证据</th></tr></thead><tbody>${runtimeCases}</tbody></table></div>` : `<div class="empty-inline"><strong>没有真实运行用例</strong>模拟走查不能标为 runtime_verified</div>`}
+      ${renderRuntimeTimeline(runtime)}
     </article>
     <article class="card span-12 stack-card">
       <div class="card-head">
@@ -974,7 +1133,10 @@ function renderReport() {
     ${report ? `<article class="card span-12 stack-card">
       <div class="report-toolbar">
         <div><h2 class="card-title">终稿报告</h2><p class="card-kicker">FINAL_REPORT.md · 由已提交产物机械汇总</p></div>
-        <button type="button" class="btn btn-outline" data-copy-report>${icon('i-copy')}复制 Markdown</button>
+        <div class="row wrap">
+          <button type="button" class="btn btn-outline" data-copy-report>${icon('i-copy')}复制 Markdown</button>
+          <button type="button" class="btn btn-outline" data-download-report>${icon('i-download')}下载 .md</button>
+        </div>
       </div>
       <div class="markdown">${renderMarkdown(report)}</div>
     </article>` : ''}
@@ -1258,6 +1420,23 @@ function showToast(message) {
   state.toastTimer = window.setTimeout(() => toast.classList.remove('is-open'), 2600);
 }
 
+function downloadReport() {
+  const report = state.data?.report;
+  if (!report) { showToast('没有可下载的报告'); return; }
+  const safeName = String(state.data?.state?.skill_name || 'skill').replace(/[\\/:*?"<>|]+/g, '-');
+  const filename = `${safeName}-FINAL_REPORT.md`;
+  const blob = new Blob([report], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  showToast('报告已开始下载');
+}
+
 async function copyText(text, message = '已复制') {
   try {
     await navigator.clipboard.writeText(text);
@@ -1382,6 +1561,22 @@ function bindEvents() {
     if (tab) setTab(tab.dataset.tab);
   });
 
+  $('#tabs').addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const currentIndex = TABS.findIndex((tab) => tab.id === state.tab);
+    let nextIndex = currentIndex;
+    if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + TABS.length) % TABS.length;
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % TABS.length;
+    if (event.key === 'Home') nextIndex = 0;
+    if (event.key === 'End') nextIndex = TABS.length - 1;
+    const nextTab = TABS[nextIndex];
+    if (!nextTab) return;
+    event.preventDefault();
+    setTab(nextTab.id);
+    const button = $(`[data-tab="${nextTab.id}"]`);
+    if (button) button.focus();
+  });
+
   $('#content').addEventListener('click', (event) => {
     const evidence = event.target.closest('[data-evidence-id]');
     if (evidence) { focusEvidence(evidence.dataset.evidenceId); return; }
@@ -1397,6 +1592,8 @@ function bindEvents() {
     if (evidenceFilter) { state.evidenceKind = evidenceFilter.dataset.evidenceFilter; applyEvidenceFilter(); return; }
     const copyReport = event.target.closest('[data-copy-report]');
     if (copyReport) { copyText(state.data?.report || '', '已复制报告 Markdown'); return; }
+    const download = event.target.closest('[data-download-report]');
+    if (download) { downloadReport(); return; }
     const retry = event.target.closest('[data-retry]');
     if (retry) { loadWorkspace({ keepTab: true }); }
   });
